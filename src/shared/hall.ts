@@ -15,21 +15,24 @@ export const HALL = {
   maxY: 8,
 } as const;
 
-export type DecorKind = "counter" | "mailbox" | "plant" | "bench" | "board" | "lift";
+export type DecorKind = "counter" | "mailbox" | "plant" | "bench" | "board" | "lift" | "depot";
 
 export interface Decor {
   kind: DecorKind;
   x: number;
   y: number;
   label?: string;
+  /** Pour les objets de mur : de quel mur il s'agit. Absent = posé au sol. */
+  mur?: "gauche" | "droite";
 }
 
 /** Le mobilier du hall. Le serveur ne s'en sert pas encore (pas de collision), le client le dessine. */
 export const DECOR: Decor[] = [
   { kind: "counter", x: 2, y: 2, label: "Comptoir" },
   { kind: "mailbox", x: 5, y: 1, label: "Boîtes aux lettres" },
-  { kind: "board", x: 1, y: 4, label: "Tableau du jour" },
-  { kind: "lift", x: 9, y: 1, label: "Ascenseur" },
+  { kind: "depot", x: 10, y: 9, label: "Dépôt" },
+  { kind: "board", x: 0, y: 4, mur: "gauche", label: "Tableau du jour" },
+  { kind: "lift", x: 9, y: 0, mur: "droite", label: "Ascenseur" },
   { kind: "plant", x: 3, y: 6 },
   { kind: "plant", x: 8, y: 6 },
   { kind: "bench", x: 6, y: 5, label: "Banc" },

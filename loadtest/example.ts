@@ -4,7 +4,9 @@ import { cli, Options } from "@colyseus/loadtest";
 export async function main(options: Options) {
   const client = new Client(options.endpoint);
   const room: Room = await client.joinOrCreate(options.roomName, {
-    // your join options here...
+    // Un pseudo lisible plutôt qu'un numéro : on juge mieux « la salle a l'air habitée »
+    // en lisant l'écran qu'en comptant des identifiants.
+    name: "invite" + Math.floor(Math.random() * 9000),
   });
 
   console.log("joined successfully!");

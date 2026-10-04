@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "vite",
-    "loadtest": "tsx loadtest/example.ts --room my_room --numClients 2",
+    "loadtest": "tsx loadtest/example.ts --room hall --numClients 5",
     "build": "vite build",
     "clean": "rimraf dist",
     "test": "mocha -r tsx test/**.test.ts --exit --timeout 15000",

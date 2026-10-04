@@ -1,33 +1,20 @@
 import Phaser from "phaser";
 import { ColyseusSDK, Callbacks } from "@colyseus/sdk";
 import type { default as server } from "../app.config.js";
-import { HALL, DECOR } from "../shared/hall.js";
-
-/* ------------------------------------------------------------------ *
- * Géométrie isométrique. Une tuile = un losange de 64 sur 32.
- * ------------------------------------------------------------------ */
-const TW = 64;
-const TH = 32;
-let OX = 470;
-let OY = 96;
-
-const iso = (x: number, y: number): [number, number] => [
-  OX + (x - y) * (TW / 2),
-  OY + (x + y) * (TH / 2),
-];
-
-const tuile = (sx: number, sy: number): [number, number] => {
-  const dx = (sx - OX) / (TW / 2);
-  const dy = (sy - OY) / (TH / 2);
-  return [Math.round((dx + dy) / 2), Math.round((dy - dx) / 2)];
-};
-
-const losange = (cx: number, cy: number, w = TW, h = TH): Phaser.Math.Vector2[] => [
-  new Phaser.Math.Vector2(cx, cy - h / 2),
-  new Phaser.Math.Vector2(cx + w / 2, cy),
-  new Phaser.Math.Vector2(cx, cy + h / 2),
-  new Phaser.Math.Vector2(cx - w / 2, cy),
-];
+import { HALL, DECOR, type Decor } from "../shared/hall.js";
+import {
+  TUILE_H,
+  HAUTEUR_MUR,
+  iso,
+  tuile,
+  poserOrigine,
+  sol,
+  murs,
+  meuble,
+  objetDeMur,
+  personnage,
+  couleursJoueur,
+} from "./dessin.js";
 
 /* ------------------------------------------------------------------ *
  * Identité du joueur : pseudo dans l'adresse, retenu pour la prochaine visite.
@@ -64,58 +51,15 @@ interface Personne {
   hue: number;
 }
 
-/* ------------------------------------------------------------------ *
- * Le mobilier du hall : des aplats, comme la maquette.
- * ------------------------------------------------------------------ */
-const MEUBLES: Record<
-  string,
-  { h: number; dessus: number; face: number; cote: number }
-> = {
-  counter: { h: 26, dessus: 0xf3e6cb, face: 0xc9a267, cote: 0xae8850 },
-  mailbox: { h: 42, dessus: 0xe3e9f0, face: 0xa8bccf, cote: 0x8b9fb2 },
-  board: { h: 46, dessus: 0xdfd2b2, face: 0x8d7a55, cote: 0x726349 },
-  lift: { h: 86, dessus: 0xeaedf2, face: 0xaab6c4, cote: 0x8e9aa9 },
-  plant: { h: 32, dessus: 0x86c46f, face: 0x5fa04d, cote: 0x4b863d },
-  bench: { h: 16, dessus: 0xeed9b4, face: 0xb98b4e, cote: 0x9c7340 },
-};
-
-/** Un volume isométrique simple : deux faces et un dessus. */
-function volume(g: Phaser.GameObjects.Graphics, cx: number, cy: number, h: number, m: (typeof MEUBLES)[string]) {
-  g.fillStyle(m.cote, 1);
-  g.fillPoints(
-    [
-      new Phaser.Math.Vector2(cx - TW / 2, cy - h),
-      new Phaser.Math.Vector2(cx, cy - h + TH / 2),
-      new Phaser.Math.Vector2(cx, cy + TH / 2),
-      new Phaser.Math.Vector2(cx - TW / 2, cy),
-    ],
-    true,
-  );
-  g.fillStyle(m.face, 1);
-  g.fillPoints(
-    [
-      new Phaser.Math.Vector2(cx + TW / 2, cy - h),
-      new Phaser.Math.Vector2(cx, cy - h + TH / 2),
-      new Phaser.Math.Vector2(cx, cy + TH / 2),
-      new Phaser.Math.Vector2(cx + TW / 2, cy),
-    ],
-    true,
-  );
-  g.fillStyle(m.dessus, 1);
-  g.fillPoints(losange(cx, cy - h), true);
-}
-
-/* ------------------------------------------------------------------ *
- * La scène : le hall.
- * ------------------------------------------------------------------ */
-/** La teinte d'un personnage : stable, tirée de son numéro d'arrivée. */
-const TEINTE = (hue: number): [number, number, number] => {
-  const c = Phaser.Display.Color.HSVToRGB(
-    (((hue % 360) + 360) % 360) / 360,
-    0.45,
-    0.95,
-  ) as Phaser.Types.Display.ColorObject;
-  return [c.r, c.g, c.b];
+/** Où poser l'étiquette au-dessus de chaque meuble (en pixels). */
+const HAUT_ETIQUETTE: Record<string, number> = {
+  counter: 44,
+  mailbox: 56,
+  depot: 56,
+  bench: 46,
+  plant: 58,
+  board: 100,
+  lift: 106,
 };
 
 interface Avatar {
@@ -136,54 +80,66 @@ class HallScene extends Phaser.Scene {
   }
 
   create() {
-    OX = Math.round(this.scale.width / 2);
-    OY = Math.max(56, Math.round((this.scale.height - ((HALL.width + HALL.height) * TH) / 2) / 2));
+    // La pièce est posée au centre de ce qui reste une fois l'habillage retiré (bandeau du haut,
+    // liste à droite, aide en bas), et agrandie pour ne pas flotter dans le vide.
+    const pieceL = (HALL.width + HALL.height) * 32;
+    const pieceH = (HALL.width + HALL.height) * (TUILE_H / 2);
+    const zoom = Math.min(
+      1.6,
+      (this.scale.width - 96) / pieceL,
+      (this.scale.height - 194) / (pieceH + HAUTEUR_MUR),
+    );
+    this.cameras.main.setZoom(Math.max(0.6, zoom));
 
-    this.dessinerSol();
+    const vueL = this.scale.width / this.cameras.main.zoom;
+    const vueH = this.scale.height / this.cameras.main.zoom;
+    poserOrigine(
+      Math.round(vueL / 2 - 32),
+      Math.round((vueH - pieceH - HAUTEUR_MUR) / 2 + HAUTEUR_MUR),
+    );
+
+    const fond = this.add.graphics().setDepth(-2000);
+    sol(fond);
+    murs(fond);
+
     this.dessinerMeubles();
     this.brancherClavier();
     this.brancherClic();
     void this.rejoindre();
   }
 
-  /** Le sol : un léger damier, et la réserve autour du hall. */
-  private dessinerSol() {
-    const g = this.add.graphics().setDepth(-1000);
-    for (let y = 0; y < HALL.height; y++) {
-      for (let x = 0; x < HALL.width; x++) {
-        const [cx, cy] = iso(x, y);
-        const dehors = x < HALL.minX || x > HALL.maxX || y < HALL.minY || y > HALL.maxY;
-        const clair = (x + y) % 2 === 0;
-        g.fillStyle(dehors ? 0xb9dff2 : clair ? 0xf6f2e8 : 0xe9e2d1, 1);
-        g.fillPoints(losange(cx, cy), true);
-      }
+  /** Les meubles : ceux du sol, puis ceux qui sont accrochés au mur (toujours derrière). */
+  private dessinerMeubles() {
+    for (const d of DECOR) {
+      if (d.mur) continue;
+      const [cx, cy] = iso(d.x, d.y);
+      const g = this.add.graphics().setDepth(cy);
+      meuble(g, d);
+      this.etiquette(d, cx, cy - (HAUT_ETIQUETTE[d.kind] ?? 40), cy + 1);
+    }
+
+    for (const d of DECOR) {
+      if (!d.mur) continue;
+      const [cx, cy] = iso(d.x, d.y);
+      const g = this.add.graphics().setDepth(-900);
+      objetDeMur(g, d);
+      this.etiquette(d, cx, cy - (HAUT_ETIQUETTE[d.kind] ?? 100), -880);
     }
   }
 
-  private dessinerMeubles() {
-    for (const d of DECOR) {
-      const [cx, cy] = iso(d.x, d.y);
-      const g = this.add.graphics().setDepth(cy);
-      volume(g, cx, cy, MEUBLES[d.kind].h, MEUBLES[d.kind]);
-
-      if (d.kind === "lift") {
-        // les portes de l'ascenseur
-        g.lineStyle(1.5, 0x6f7d8c, 0.85);
-        g.lineBetween(cx + TW / 4, cy - MEUBLES.lift.h + TH / 4, cx + TW / 4, cy + TH / 4);
-      }
-      if (d.label) {
-        this.add
-          .text(cx, cy - MEUBLES[d.kind].h - 12, d.label, {
-            fontFamily: "system-ui, sans-serif",
-            fontSize: "11px",
-            color: "#12212f",
-            backgroundColor: "rgba(255,253,247,.82)",
-            padding: { x: 4, y: 1 },
-          })
-          .setOrigin(0.5)
-          .setDepth(cy + 1);
-      }
-    }
+  /** Le nom du meuble, écrit sur un petit fond clair pour rester lisible. */
+  private etiquette(d: Decor, x: number, y: number, profondeur: number) {
+    if (!d.label) return;
+    this.add
+      .text(x, y, d.label, {
+        fontFamily: "system-ui, sans-serif",
+        fontSize: "12px",
+        color: "#12212f",
+        backgroundColor: "rgba(255,253,247,.86)",
+        padding: { x: 5, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setDepth(profondeur);
   }
 
   /* ---------------- les gens ---------------- */
@@ -196,25 +152,17 @@ class HallScene extends Phaser.Scene {
   private arriver(id: string, p: Personne) {
     if (this.avatars.has(id)) return;
     const [sx, sy] = iso(p.x, p.y);
-    const couleur = Phaser.Display.Color.GetColor(...TEINTE(p.hue));
 
     const g = this.add.graphics();
-    g.fillStyle(0x12212f, 0.16);
-    g.fillEllipse(0, 0, 28, 13);
-    g.fillStyle(couleur, 1);
-    g.fillRoundedRect(-10, -30, 20, 28, 8);
-    g.fillStyle(0xf1d0b0, 1);
-    g.fillCircle(0, -38, 9);
-    g.fillStyle(couleur, 1);
-    g.fillRoundedRect(-11, -45, 22, 7, 3);
+    personnage(g, couleursJoueur(p.hue));
 
     const nom = this.add
-      .text(0, -60, p.name, {
+      .text(0, -74, p.name, {
         fontFamily: "system-ui, sans-serif",
-        fontSize: "12px",
+        fontSize: "13px",
         color: "#12212f",
-        backgroundColor: id === this.moiId ? "#ffd98a" : "rgba(255,253,247,.9)",
-        padding: { x: 5, y: 2 },
+        backgroundColor: id === this.moiId ? "#ffd98a" : "rgba(255,253,247,.92)",
+        padding: { x: 6, y: 2 },
       })
       .setOrigin(0.5);
 
@@ -253,7 +201,7 @@ class HallScene extends Phaser.Scene {
       n += 1;
       const li = document.createElement("li");
       const i = document.createElement("i");
-      i.style.background = `rgb(${TEINTE(p.hue).join(",")})`;
+      i.style.background = `#${couleursJoueur(p.hue).haut.toString(16).padStart(6, "0")}`;
       li.append(i, document.createTextNode(p.name + (p.name === pseudo ? " (toi)" : "")));
       elListe.append(li);
     });
@@ -351,8 +299,7 @@ class HallScene extends Phaser.Scene {
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",
-  backgroundColor: "#bfe3f7",
+  backgroundColor: "#27313c",
   scale: { mode: Phaser.Scale.RESIZE, width: "100%", height: "100%" },
   scene: [HallScene],
 });
-
