@@ -80,29 +80,30 @@ class HallScene extends Phaser.Scene {
   }
 
   create() {
-    // La pièce est posée au centre de ce qui reste une fois l'habillage retiré (bandeau du haut,
-    // liste à droite, aide en bas), et agrandie pour ne pas flotter dans le vide.
+    // On pose la pièce dans un repère fixe, puis on demande à la caméra de la centrer :
+    // elle seule sait où elle regarde, on n'a pas à recalculer ses marges à la main.
     const pieceL = (HALL.width + HALL.height) * 32;
     const pieceH = (HALL.width + HALL.height) * (TUILE_H / 2);
-    const zoom = Math.min(
-      1.6,
-      (this.scale.width - 96) / pieceL,
-      (this.scale.height - 194) / (pieceH + HAUTEUR_MUR),
+    const zoom = Math.max(
+      0.6,
+      Math.min(
+        1.6,
+        (this.scale.width - 120) / pieceL,
+        (this.scale.height - 180) / (pieceH + HAUTEUR_MUR),
+      ),
     );
-    this.cameras.main.setZoom(Math.max(0.6, zoom));
-
-    const vueL = this.scale.width / this.cameras.main.zoom;
-    const vueH = this.scale.height / this.cameras.main.zoom;
-    poserOrigine(
-      Math.round(vueL / 2 - 32),
-      Math.round((vueH - pieceH - HAUTEUR_MUR) / 2 + HAUTEUR_MUR),
-    );
+    poserOrigine(320, 176);
 
     const fond = this.add.graphics().setDepth(-2000);
     sol(fond);
     murs(fond);
 
     this.dessinerMeubles();
+
+    // Le bandeau du haut et l'aide du bas mangent de la place : on décale la pièce vers le bas.
+    this.cameras.main.setZoom(zoom);
+    this.cameras.main.centerOn(320 + 32, 176 + 112 - 26);
+
     this.brancherClavier();
     this.brancherClic();
     void this.rejoindre();
