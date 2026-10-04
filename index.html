@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="data:," />
+    <title>La résidence — le hall</title>
+    <style>
+      :root {
+        --ink: #12212f;
+        --paper: #f6f2e8;
+        --panel: #fffdf7;
+        --warm: #d98a3c;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: var(--ink); }
+      body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+
+      #page { position: relative; width: 100%; height: 100%; display: flex; }
+      #game { flex: 1 1 auto; height: 100%; }
+
+      .bandeau {
+        position: absolute; top: 12px; left: 12px; z-index: 5;
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        background: rgba(18, 33, 47, .88); color: var(--paper);
+        padding: 9px 13px; border-radius: 11px; font-size: 13px;
+      }
+      .bandeau strong { font-weight: 650; }
+      .pastille {
+        display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+        background: #7ddc9a; margin-right: 6px; vertical-align: middle;
+      }
+      .pastille.hors { background: #e2795f; }
+
+      .aide {
+        position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 5;
+        background: rgba(18, 33, 47, .82); color: var(--paper);
+        padding: 7px 14px; border-radius: 999px; font-size: 12.5px; white-space: nowrap;
+      }
+      .aide b { color: #ffd98a; }
+
+      .qui {
+        position: absolute; top: 12px; right: 12px; z-index: 5; min-width: 190px; max-width: 34vw;
+        background: var(--panel); border-radius: 11px; padding: 10px 12px;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, .28); font-size: 13px;
+      }
+      .qui h2 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; opacity: .6; }
+      .qui ul { margin: 0; padding: 0; list-style: none; }
+      .qui li { padding: 2px 0; display: flex; align-items: center; gap: 7px; }
+      .qui i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+
+      .souris-seule { display: inline; }
+      @media (hover: none) { .souris-seule { display: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="page">
+      <div id="game"></div>
+
+      <div class="bandeau">
+        <span><span class="pastille" id="temoin"></span><strong id="pseudo">…</strong></span>
+        <span id="presence">connexion…</span>
+      </div>
+
+      <aside class="qui">
+        <h2>Dans le hall</h2>
+        <ul id="liste"><li>…</li></ul>
+      </aside>
+
+      <p class="aide">
+        Déplace-toi aux <b>flèches</b> (ou Z Q S D)
+        <span class="souris-seule">— ou clique une case voisine</span>
+      </p>
+    </div>
+
+    <script type="module" src="/src/client/index.ts"></script>
+  </body>
+</html>

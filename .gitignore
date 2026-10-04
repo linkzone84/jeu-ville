@@ -1,0 +1,10 @@
+node_modules
+build
+.colyseus-cloud.json
+.devmode.json
+dist
+
+# Les fichiers d'environnement ne partent jamais sur le dépôt.
+.env
+.env.*
+!.env.example
