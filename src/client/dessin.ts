@@ -42,18 +42,19 @@ export const losange = (cx: number, cy: number, l = TUILE_L, h = TUILE_H) => [
   p(cx - l / 2, cy),
 ];
 
-/** Peu de couleurs, franches : c'est le style en aplats qui a été choisi. */
+/** La palette : bois chauds, crème chaud, laine rouge, laiton. Rien de bleuté, tout est réchauffé. */
 export const C = {
-  sol: [0xf4ebd8, 0xe7dabd],
-  solLigne: 0xcbb896,
-  tapis: 0xd9b8b0,
-  tapisLigne: 0xb08d86,
-  mur: 0xdcebe4,
-  murLigne: 0xa6c6bb,
-  murBas: 0xc5dad2,
-  plinthe: 0x7f9f94,
-  dehors: 0x27313c,
-  contour: 0x2b2f36,
+  sol: [0x8a5f36, 0x7d5530],
+  solLigne: 0x5f3f22,
+  tapis: 0x8c2f22,
+  tapisLigne: 0xc9a24a,
+  mur: 0xe3cf9f,
+  murLigne: 0xb99b66,
+  murBas: 0xd0b781,
+  plinthe: 0x6f4a26,
+  dehors: 0x241a12,
+  contour: 0x3a2415,
+  feu: 0xe8b04c,
 };
 
 /** Une face : on la remplit, puis on la cerne. C'est le trait qui donne l'aspect dessiné. */
@@ -83,6 +84,7 @@ export function volume(
   h: number,
   c: { dessus: number; face: number; cote: number },
 ) {
+  ombre(g, cx, cy, TUILE_L * 0.86, TUILE_H * 0.7);
   face(
     g,
     [p(cx - TUILE_L / 2, cy), p(cx, cy + TUILE_H / 2), p(cx, cy + TUILE_H / 2 - h), p(cx - TUILE_L / 2, cy - h)],
@@ -119,6 +121,20 @@ function cube(
   face(g, losange(cx, cy - h, l, h), Phaser.Display.Color.IntegerToColor(couleur).lighten(14).color);
 }
 
+/** L'ombre de contact : courte et nette. C'est elle qui pose un objet au sol. */
+export function ombre(g: Phaser.GameObjects.Graphics, cx: number, cy: number, l = 46, h = 15) {
+  g.fillStyle(0x1d1207, 0.32);
+  g.fillEllipse(cx, cy, l, h);
+}
+
+/** Un halo de lumière chaude : le feu d'une cheminée, une lampe. Cercles concentriques. */
+export function halo(g: Phaser.GameObjects.Graphics, cx: number, cy: number, r: number) {
+  for (let i = 6; i >= 1; i--) {
+    g.fillStyle(C.feu, 0.04 * i);
+    g.fillEllipse(cx, cy, 2 * r * (i / 6), r * (i / 6));
+  }
+}
+
 /* ------------------------------------------------------------------ *
  * La pièce : le sol, le tapis, les deux murs du fond.
  * ------------------------------------------------------------------ */
@@ -128,24 +144,36 @@ export function sol(g: Phaser.GameObjects.Graphics) {
   g.fillStyle(C.dehors, 1);
   g.fillRect(-6000, -6000, 12000, 12000);
 
+  // Le sol continue au-delà des murs : un anneau de parquet plus sombre, comme une pièce
+  // éclairée au centre. Sans lui, la pièce flottait dans du noir.
+  for (let y = -3; y < HALL.height + 3; y++) {
+    for (let x = -3; x < HALL.width + 3; x++) {
+      if (x >= 0 && x < HALL.width && y >= 0 && y < HALL.height) continue;
+      const [cx, cy] = iso(x, y);
+      const bord = x < -1 || y < -1 || x > HALL.width || y > HALL.height;
+      g.fillStyle(bord ? 0x4a2f1a : 0x6b4423, 1);
+      g.fillPoints(losange(cx, cy), true);
+    }
+  }
+
+  // Le parquet : des lattes longues de deux cases, joints sombres. Le bois, ça réchauffe tout.
   for (let y = 0; y < HALL.height; y++) {
     for (let x = 0; x < HALL.width; x++) {
       const [cx, cy] = iso(x, y);
-      g.fillStyle(C.sol[(x + y) % 2], 1);
+      g.fillStyle(C.sol[(x + Math.floor(y / 2)) % 2], 1);
       g.fillPoints(losange(cx, cy), true);
-      g.lineStyle(1, C.solLigne, 0.75);
+      g.lineStyle(1, C.solLigne, 0.4);
       g.strokePoints(losange(cx, cy), true);
     }
   }
 
-  // Le tapis : l'endroit où l'on se croise, marqué au sol comme dans un vrai hall.
+  // Le tapis du salon : laine rouge à bordure dorée — c'est là qu'on se croise.
   for (let y = 3; y <= 5; y++) {
     for (let x = 4; x <= 7; x++) {
       const [cx, cy] = iso(x, y);
-      g.fillStyle(C.tapis, 0.85);
-      g.fillPoints(losange(cx, cy - 1), true);
-      g.lineStyle(1, C.tapisLigne, 0.9);
-      g.strokePoints(losange(cx, cy - 1), true);
+      const bord = x === 4 || x === 7 || y === 3 || y === 5;
+      g.fillStyle(bord ? C.tapisLigne : C.tapis, 1);
+      g.fillPoints(losange(cx, cy), true);
     }
   }
 }
@@ -201,11 +229,14 @@ export function objetMur(
  * Le mobilier posé au sol.
  * ------------------------------------------------------------------ */
 
-const BOIS = { dessus: 0xd9ab6b, face: 0xb8863f, cote: 0x94682c };
-const METAL = { dessus: 0xdbe3ea, face: 0xb3bfca, cote: 0x93a1ad };
-const TISSU = { dessus: 0xe4c19a, face: 0xc79b6b, cote: 0xa87c4d };
-const VERDURE = { base: 0x6cae52, clair: 0x8cc96e, sombre: 0x4e8438 };
-const TERRE = { dessus: 0xd08a5e, face: 0xb06f45, cote: 0x8f5732 };
+const BOIS = { dessus: 0xc58b4a, face: 0x9c6531, cote: 0x7d4f26 };
+const BOIS_SOMBRE = { dessus: 0x8a5a2e, face: 0x6b4423, cote: 0x53331a };
+const METAL = { dessus: 0xbfb6a8, face: 0x9a9184, cote: 0x7d766b };
+const TISSU = { dessus: 0xc08070, face: 0x9d5b4c, cote: 0x7d4539 };
+const LAINE = { dessus: 0xa8442f, face: 0x8c2f22, cote: 0x6d2318 };
+const VERDURE = { base: 0x5c8a3e, clair: 0x7bab55, sombre: 0x3f6630 };
+const TERRE = { dessus: 0xb5714a, face: 0x93573a, cote: 0x74402a };
+const LAITON = 0xd8ac52;
 
 /** Un point sur une face visible d'un volume : t de 0 (coin extérieur) à 1 (coin avant), u = hauteur. */
 function surFace(cx: number, cy: number, cote: "gauche" | "droite", t: number, u: number) {
@@ -292,6 +323,128 @@ export function meuble(g: Phaser.GameObjects.Graphics, d: Decor) {
       }
       break;
     }
+    case "cheminee": {
+      // La cheminée : la source de chaleur du hall, et le point où l'œil s'arrête.
+      const PIERRE = { dessus: 0xa8a096, face: 0x8b8378, cote: 0x6f6862 };
+      volume(g, cx, cy, 52, PIERRE);
+      volume(g, cx, cy - 52, 6, PIERRE);
+      const o = (t: number, u: number) => surFace(cx, cy, "droite", t, u);
+      face(g, [o(0.2, 4), o(0.8, 4), o(0.8, 30), o(0.2, 30)], 0x1d1108); // l'âtre
+      const b = o(0.5, 7);
+      g.fillStyle(0x8a5a2e, 1);
+      g.fillRect(b.x - 10, b.y - 3, 20, 5); // les bûches
+      halo(g, b.x, b.y - 6, 58);
+      g.fillStyle(0xf0a93a, 1);
+      g.fillTriangle(b.x - 7, b.y - 2, b.x, b.y - 22, b.x + 7, b.y - 2);
+      g.fillStyle(0xf8e08e, 1);
+      g.fillTriangle(b.x - 3, b.y - 2, b.x, b.y - 14, b.x + 3, b.y - 2);
+      break;
+    }
+    case "canape": {
+      // le canapé du salon : une assise, un dossier, deux coussins de laine
+      volume(g, cx, cy, 18, TISSU);
+      face(
+        g,
+        [
+          p(cx - TUILE_L / 2, cy - 18),
+          p(cx, cy - 18 - TUILE_H / 2),
+          p(cx, cy - 18 - TUILE_H / 2 - 26),
+          p(cx - TUILE_L / 2, cy - 44),
+        ],
+        TISSU.cote,
+      );
+      cube(g, cx - 14, cy - 20, 15, LAINE.dessus);
+      cube(g, cx + 14, cy - 26, 15, LAINE.dessus);
+      break;
+    }
+    case "fauteuil": {
+      // le fauteuil : une assise plus haute, un dossier épais
+      volume(g, cx, cy, 20, LAINE);
+      face(
+        g,
+        [
+          p(cx + TUILE_L / 2, cy - 20),
+          p(cx, cy - 20 + TUILE_H / 2),
+          p(cx, cy - 20 + TUILE_H / 2 - 28),
+          p(cx + TUILE_L / 2, cy - 48),
+        ],
+        LAINE.dessus,
+      );
+      break;
+    }
+    case "table": {
+      // la table basse : un plateau sombre, une tasse posée dessus
+      volume(g, cx, cy, 16, BOIS_SOMBRE);
+      const t = surFace(cx, cy, "droite", 0.5, 16);
+      g.fillStyle(0xe3cf9f, 1);
+      g.fillCircle(t.x, t.y - 3, 4);
+      break;
+    }
+    case "lampe": {
+      // la lampe sur pied : un halo chaud, et la pièce est tout de suite plus habitée
+      g.fillStyle(0x6b4423, 1);
+      g.fillRect(cx - 2, cy - 62, 4, 58);
+      g.fillEllipse(cx, cy, 22, 8);
+      halo(g, cx, cy - 56, 64);
+      g.fillStyle(0xf2e0b0, 1);
+      g.fillTriangle(cx - 13, cy - 52, cx + 13, cy - 52, cx + 8, cy - 74);
+      g.fillTriangle(cx - 13, cy - 52, cx + 8, cy - 74, cx - 8, cy - 74);
+      break;
+    }
+    case "bibliotheque": {
+      // la bibliothèque : bois sombre, trois étagères, des livres colorés
+      volume(g, cx, cy, 66, BOIS_SOMBRE);
+      const teintes = [0x8c3a2a, 0x2f6b5a, 0xc9a24a, 0x4a5b8c, 0x8c2f22];
+      for (const u of [22, 40, 58]) {
+        const a = surFace(cx, cy, "droite", 0.06, u);
+        const z = surFace(cx, cy, "droite", 0.94, u);
+        g.lineStyle(2, 0x3a2415, 0.7);
+        g.lineBetween(a.x, a.y, z.x, z.y);
+        for (let i = 0; i < 5; i++) {
+          const q = surFace(cx, cy, "droite", 0.14 + i * 0.18, u + 12);
+          g.fillStyle(teintes[(i + u) % 5], 1);
+          g.fillRect(q.x - 3, q.y - 9, 6, 11);
+        }
+      }
+      break;
+    }
+    case "piano": {
+      // le piano droit : le coin musique de la résidence commence ici
+      volume(g, cx, cy, 44, BOIS_SOMBRE);
+      volume(g, cx, cy - 44, 5, BOIS);
+      const k = surFace(cx, cy, "droite", 0.5, 30);
+      g.fillStyle(0xf2e8d4, 1);
+      g.fillRect(k.x - 22, k.y - 5, 44, 10); // le clavier
+      g.fillStyle(0x241a12, 1);
+      for (let i = 0; i < 6; i++) g.fillRect(k.x - 20 + i * 7, k.y - 5, 3, 6);
+      break;
+    }
+    case "arbre": {
+      // un arbre en bac : de la hauteur au milieu du hall, comme sur la référence
+      volume(g, cx, cy, 16, BOIS_SOMBRE);
+      g.fillStyle(0x6b4423, 1);
+      g.fillRect(cx - 3, cy - 78, 6, 64);
+      const feuillage: Array<[number, number, number]> = [
+        [0, -92, 26],
+        [-18, -78, 20],
+        [17, -80, 21],
+        [0, -66, 22],
+      ];
+      for (const [dx, dy, r] of feuillage) {
+        g.fillStyle(VERDURE.sombre, 1);
+        g.fillCircle(cx + dx, cy + dy + 3, r);
+        g.fillStyle(VERDURE.clair, 1);
+        g.fillCircle(cx + dx - 2, cy + dy, r - 3);
+      }
+      break;
+    }
+    case "colis": {
+      // un colis posé là, qui attend son destinataire
+      cube(g, cx, cy, 22, 0xd9b183);
+      g.lineStyle(2, 0x8a5a2e, 0.85);
+      g.lineBetween(cx - 8, cy - 12, cx + 4, cy - 6);
+      break;
+    }
   }
 }
 
@@ -302,9 +455,9 @@ export function objetDeMur(g: Phaser.GameObjects.Graphics, d: Decor) {
       face(m, [q(l0, h0), q(l1, h0), q(l1, h1), q(l0, h1)], couleur);
 
     if (d.kind === "board") {
-      cadre(0.08, 0.92, 40, 88, 0x8a6b45); // le cadre
-      cadre(0.14, 0.86, 46, 82, 0xfdfaf2); // la surface
-      m.lineStyle(2, 0x9aa3ad, 0.8);
+      cadre(0.08, 0.92, 40, 88, 0x6b4423); // le cadre, bois sombre
+      cadre(0.14, 0.86, 46, 82, 0xf2e6c8); // la surface, crème chaude
+      m.lineStyle(2, 0x8a7350, 0.8);
       for (const h of [72, 64, 56]) {
         const a = q(0.22, h);
         const b = q(0.64, h);
@@ -313,10 +466,10 @@ export function objetDeMur(g: Phaser.GameObjects.Graphics, d: Decor) {
     }
 
     if (d.kind === "lift") {
-      cadre(0.06, 0.94, 6, 94, 0x9aa6b1); // le cadre métallique
-      cadre(0.12, 0.48, 12, 86, 0xd9e1e8); // la porte de gauche
-      cadre(0.52, 0.88, 12, 86, 0xccd5dd); // la porte de droite
-      cadre(0.40, 0.60, 70, 92, 0x3f4a55); // l'afficheur
+      cadre(0.06, 0.94, 6, 94, 0xa8823f); // le cadre en laiton
+      cadre(0.12, 0.48, 12, 86, 0xe8dcbc); // la porte de gauche
+      cadre(0.52, 0.88, 12, 86, 0xd8c9a4); // la porte de droite
+      cadre(0.40, 0.60, 70, 92, 0x3f3626); // l'afficheur
       const v = q(0.5, 78);
       m.fillStyle(0xe8b83f, 1);
       m.fillCircle(v.x, v.y, 3);
@@ -357,8 +510,8 @@ export function couleursJoueur(hue: number): Couleurs {
 
 /** Le bonhomme, les pieds à l'origine. Grosse tête, petit corps : c'est ce qui donne le style. */
 export function personnage(g: Phaser.GameObjects.Graphics, c: Couleurs) {
-  g.fillStyle(0x101820, 0.22); // l'ombre au sol
-  g.fillEllipse(0, 0, 30, 12);
+  g.fillStyle(0x1d1207, 0.3); // l'ombre au sol, courte et nette
+  g.fillEllipse(0, 0, 26, 10);
 
   g.fillStyle(c.bas, 1); // les jambes
   g.fillRect(-10, -18, 8, 18);

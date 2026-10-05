@@ -15,28 +15,54 @@ export const HALL = {
   maxY: 8,
 } as const;
 
-export type DecorKind = "counter" | "mailbox" | "plant" | "bench" | "board" | "lift" | "depot";
+export type DecorKind =
+  | "counter"
+  | "mailbox"
+  | "plant"
+  | "bench"
+  | "depot"
+  | "colis"
+  | "cheminee"
+  | "canape"
+  | "fauteuil"
+  | "table"
+  | "lampe"
+  | "bibliotheque"
+  | "piano"
+  | "arbre"
+  | "board"
+  | "lift";
 
 export interface Decor {
   kind: DecorKind;
   x: number;
   y: number;
-  label?: string;
   /** Pour les objets de mur : de quel mur il s'agit. Absent = posé au sol. */
   mur?: "gauche" | "droite";
 }
 
-/** Le mobilier du hall. Le serveur ne s'en sert pas encore (pas de collision), le client le dessine. */
+/** Le mobilier : une pièce pleine. Rien n'est nommé à l'écran — comme sur la référence. */
 export const DECOR: Decor[] = [
-  { kind: "counter", x: 2, y: 2, label: "Comptoir" },
-  { kind: "mailbox", x: 5, y: 1, label: "Boîtes aux lettres" },
-  { kind: "depot", x: 10, y: 9, label: "Dépôt" },
-  { kind: "board", x: 0, y: 4, mur: "gauche", label: "Tableau du jour" },
-  { kind: "lift", x: 9, y: 0, mur: "droite", label: "Ascenseur" },
-  { kind: "plant", x: 3, y: 6 },
-  { kind: "plant", x: 8, y: 6 },
-  { kind: "bench", x: 6, y: 5, label: "Banc" },
-  { kind: "bench", x: 7, y: 5 },
+  { kind: "cheminee", x: 1, y: 1 },
+  { kind: "counter", x: 2, y: 2 },
+  { kind: "mailbox", x: 5, y: 1 },
+  { kind: "plant", x: 4, y: 1 },
+  { kind: "bibliotheque", x: 1, y: 3 },
+  { kind: "arbre", x: 9, y: 2 },
+  { kind: "colis", x: 10, y: 3 },
+  { kind: "canape", x: 5, y: 4 },
+  { kind: "table", x: 6, y: 5 },
+  { kind: "fauteuil", x: 7, y: 4 },
+  { kind: "lampe", x: 3, y: 4 },
+  { kind: "lampe", x: 8, y: 5 },
+  { kind: "bench", x: 5, y: 6 },
+  { kind: "bench", x: 7, y: 6 },
+  { kind: "piano", x: 1, y: 6 },
+  { kind: "arbre", x: 2, y: 8 },
+  { kind: "plant", x: 10, y: 7 },
+  { kind: "depot", x: 10, y: 9 },
+  { kind: "board", x: 0, y: 4, mur: "gauche" },
+  { kind: "lift", x: 9, y: 0, mur: "droite" },
 ];
 
 /** Arrivées : on apparaît près de l'entrée, en bas, pour se voir tout de suite. */

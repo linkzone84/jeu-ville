@@ -51,17 +51,6 @@ interface Personne {
   hue: number;
 }
 
-/** Où poser l'étiquette au-dessus de chaque meuble (en pixels). */
-const HAUT_ETIQUETTE: Record<string, number> = {
-  counter: 44,
-  mailbox: 56,
-  depot: 56,
-  bench: 46,
-  plant: 58,
-  board: 100,
-  lift: 106,
-};
-
 interface Avatar {
   conteneur: Phaser.GameObjects.Container;
   cible: Phaser.Math.Vector2;
@@ -84,12 +73,14 @@ class HallScene extends Phaser.Scene {
     // elle seule sait où elle regarde, on n'a pas à recalculer ses marges à la main.
     const pieceL = (HALL.width + HALL.height) * 32;
     const pieceH = (HALL.width + HALL.height) * (TUILE_H / 2);
+    // La pièce doit DÉBORDER du cadre : c'est ce que font les jeux isométriques — on voit le
+    // sol filer hors de l'écran, pas une petite pièce posée au milieu d'un vide noir.
     const zoom = Math.max(
       0.6,
       Math.min(
-        1.6,
-        (this.scale.width - 120) / pieceL,
-        (this.scale.height - 180) / (pieceH + HAUTEUR_MUR),
+        2.2,
+        (this.scale.width * 1.05) / pieceL,
+        (this.scale.height * 1.12) / (pieceH + HAUTEUR_MUR),
       ),
     );
     poserOrigine(320, 176);
@@ -100,9 +91,9 @@ class HallScene extends Phaser.Scene {
 
     this.dessinerMeubles();
 
-    // Le bandeau du haut et l'aide du bas mangent de la place : on décale la pièce vers le bas.
+    // Le bandeau du haut et l'aide du bas mangent de la place : on cadre sur le centre de la pièce.
     this.cameras.main.setZoom(zoom);
-    this.cameras.main.centerOn(320 + 32, 176 + 112 - 26);
+    this.cameras.main.centerOn(352, 372);
 
     this.brancherClavier();
     this.brancherClic();
@@ -116,7 +107,6 @@ class HallScene extends Phaser.Scene {
       const [cx, cy] = iso(d.x, d.y);
       const g = this.add.graphics().setDepth(cy);
       meuble(g, d);
-      this.etiquette(d, cx, cy - (HAUT_ETIQUETTE[d.kind] ?? 40), cy + 1);
     }
 
     for (const d of DECOR) {
@@ -124,23 +114,7 @@ class HallScene extends Phaser.Scene {
       const [cx, cy] = iso(d.x, d.y);
       const g = this.add.graphics().setDepth(-900);
       objetDeMur(g, d);
-      this.etiquette(d, cx, cy - (HAUT_ETIQUETTE[d.kind] ?? 100), -880);
     }
-  }
-
-  /** Le nom du meuble, écrit sur un petit fond clair pour rester lisible. */
-  private etiquette(d: Decor, x: number, y: number, profondeur: number) {
-    if (!d.label) return;
-    this.add
-      .text(x, y, d.label, {
-        fontFamily: "system-ui, sans-serif",
-        fontSize: "12px",
-        color: "#12212f",
-        backgroundColor: "rgba(255,253,247,.86)",
-        padding: { x: 5, y: 2 },
-      })
-      .setOrigin(0.5)
-      .setDepth(profondeur);
   }
 
   /* ---------------- les gens ---------------- */
@@ -157,17 +131,7 @@ class HallScene extends Phaser.Scene {
     const g = this.add.graphics();
     personnage(g, couleursJoueur(p.hue));
 
-    const nom = this.add
-      .text(0, -74, p.name, {
-        fontFamily: "system-ui, sans-serif",
-        fontSize: "13px",
-        color: "#12212f",
-        backgroundColor: id === this.moiId ? "#ffd98a" : "rgba(255,253,247,.92)",
-        padding: { x: 6, y: 2 },
-      })
-      .setOrigin(0.5);
-
-    const conteneur = this.add.container(sx, sy, [g, nom]).setDepth(sy);
+    const conteneur = this.add.container(sx, sy, [g]).setDepth(sy);
     this.avatars.set(id, {
       conteneur,
       cible: new Phaser.Math.Vector2(sx, sy),
