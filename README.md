@@ -52,3 +52,7 @@ Le port vient de `.env.production` (2567). La page de santé est `/api/sante`.
 
 Jalon 2 du plan : **deux joueurs se voient bouger dans une même pièce**. La suite, dans l'ordre :
 le comptoir, les livraisons, les étages d'appartements, l'ascenseur, la piscine sur le toit.
+
+## Licence
+
+Distribué sous licence **MIT** — voir le fichier [LICENSE](LICENSE).

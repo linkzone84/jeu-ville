@@ -2,7 +2,7 @@
   "private": true,
   "name": "jeu-ville",
   "version": "0.1.0",
-  "description": "A Colyseus multiplayer server",
+  "description": "Jeu de ville multijoueur dans le navigateur (Colyseus + Phaser)",
   "type": "module",
   "engines": {
     "node": ">= 22.0.0"
@@ -16,8 +16,8 @@
     "dev": "vite",
     "build:client": "vite build --mode client"
   },
-  "author": "",
-  "license": "UNLICENSED",
+  "author": "linkzone84",
+  "license": "MIT",
   "devDependencies": {
     "@colyseus/loadtest": "^0.18.1",
     "@colyseus/sdk": "^0.18.1",
